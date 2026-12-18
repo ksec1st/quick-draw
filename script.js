@@ -1,68 +1,38 @@
-/* QUICK DRAW — Phase 1 foundation
- * This build uses localStorage for a safe UI prototype.
- * Firebase Authentication / Firestore will be connected in a later step.
- */
-const STORAGE_KEY = 'quickdraw.operator.v1';
-const $ = (selector) => document.querySelector(selector);
-const authModal = $('#authModal');
-const toast = $('#toast');
-let toastTimer;
+import { firebaseConfig } from './firebase-config.js';
+window.QD_FIREBASE_CONFIG = firebaseConfig;
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
+import { getAuth, signInAnonymously } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
+import { getDatabase, ref, push, set, get, onValue, off, remove, runTransaction, serverTimestamp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-database.js';
 
-function getOperator() {
-  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)); }
-  catch { return null; }
-}
-function saveOperator(operator) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(operator));
-}
-function showToast(message) {
-  toast.textContent = message;
-  toast.classList.add('show');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toast.classList.remove('show'), 2600);
-}
-function updateOperatorUI() {
-  const operator = getOperator();
-  const name = operator?.name || 'OPERATOR';
-  $('#topPlayerName').textContent = name.toUpperCase();
-  $('.avatar-small').textContent = name.slice(0, 2).toUpperCase();
-}
-function openAuth() {
-  authModal.hidden = false;
-  $('#operatorName').focus();
-}
-function closeAuth() { authModal.hidden = true; }
+const $=s=>document.querySelector(s), storeKey='qd.operator.v2';
+let operator=JSON.parse(localStorage.getItem(storeKey)||'null')||{name:'OPERATOR',xp:0,matches:0,wins:0,best:null};
+let processedRoomId=null;
+let app,auth,db,uid,queueRef,queueListener,roomRef,roomListener,roomId,host=false,matchActive=false,matchTimer=null,matchCueAt=0,matchFired=false,trainingTimer=null,trainingCueAt=0,trainingActive=false,trainingFired=false;
+const cfgReady=()=>window.QD_FIREBASE_CONFIG&&window.QD_FIREBASE_CONFIG.apiKey&&!String(window.QD_FIREBASE_CONFIG.apiKey).startsWith('YOUR_');
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toast.t);t.t=setTimeout(()=>t.classList.remove('show'),2800)}
+function save(){localStorage.setItem(storeKey,JSON.stringify(operator));renderProfile()}
+function initials(n){return (n||'OP').trim().slice(0,2).toUpperCase()}
+function renderProfile(){let n=operator.name||'OPERATOR';$('#operatorName').textContent=n.toUpperCase();$('#avatar').textContent=initials(n);$('#myName').textContent=n.toUpperCase();$('#myAvatar').textContent=initials(n);$('#profileName').textContent=n.toUpperCase();$('#profileAvatar').textContent=initials(n);$('#xpStat').innerHTML=`${operator.xp||0} <i>XP</i>`;$('#matchesStat').textContent=String(operator.matches||0).padStart(2,'0');$('#winrateStat').innerHTML=`${operator.matches?Math.round(operator.wins/operator.matches*100):'—'}<i>%</i>`;$('#bestStat').innerHTML=`${operator.best??'—'}<i>MS</i>`;$('#profileXP').textContent=`${operator.xp||0} XP`;$('#profileMatches').textContent=operator.matches||0;$('#profileWins').textContent=operator.wins||0;$('#profileBest').textContent=operator.best==null?'—':`${operator.best} ms`}
+function showView(v){document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id===`view-${v}`));document.querySelectorAll('.nav').forEach(x=>x.classList.toggle('active',x.dataset.view===v));$('#pageTitle').textContent=({home:'OVERVIEW',match:'QUICK MATCH',training:'TRAINING',profile:'OPERATOR PROFILE'})[v]||v.toUpperCase();$('#sidebar').classList.remove('open')}
+document.querySelectorAll('[data-view],[data-goto]').forEach(b=>b.addEventListener('click',()=>showView(b.dataset.view||b.dataset.goto)));$('#mobileMenu').onclick=()=>$('#sidebar').classList.toggle('open');
+function openName(){ $('#nameInput').value=operator.name==='OPERATOR'?'':operator.name;$('#nameModal').hidden=false;$('#nameInput').focus() }
+$('#changeName').onclick=openName;$('#closeName').onclick=()=>$('#nameModal').hidden=true;$('#nameForm').onsubmit=e=>{e.preventDefault();let n=$('#nameInput').value.trim();if(n.length<2||n.length>16)return toast('名前は2〜16文字で入力してください。');operator.name=n;save();$('#nameModal').hidden=true;toast('OPERATOR ID UPDATED')};
+$('#today').textContent=new Intl.DateTimeFormat('en-US',{day:'2-digit',month:'short',year:'numeric'}).format(new Date()).toUpperCase();renderProfile();if(operator.name==='OPERATOR')openName();
 
-$('#profileForm').addEventListener('submit', (event) => {
-  event.preventDefault();
-  const name = $('#operatorName').value.trim();
-  if (name.length < 2 || name.length > 16) {
-    showToast('オペレーター名は2〜16文字で入力してください。');
-    return;
-  }
-  saveOperator({ name, createdAt: new Date().toISOString(), level: 1, xp: 0 });
-  updateOperatorUI();
-  closeAuth();
-  showToast(`WELCOME TO THE ARENA, ${name.toUpperCase()}.`);
-});
+async function connectFirebase(){if(!cfgReady())throw new Error('Firebase設定が未入力です。READMEの設定手順を確認してください。');if(!app){app=initializeApp(window.QD_FIREBASE_CONFIG);auth=getAuth(app);db=getDatabase(app)}if(!auth.currentUser){const cred=await signInAnonymously(auth);uid=cred.user.uid}else uid=auth.currentUser.uid;return uid}
+function setArena(status,signal,hint,mode='match'){let prefix=mode==='training'?'#training':'#arena';$(`${prefix}Status`).textContent=status;$(`${prefix}Signal`).textContent=signal;$(`${prefix}Hint`).textContent=hint}
+function stopQueueWatch(){if(queueRef&&queueListener)off(queueRef,'value',queueListener);queueListener=null}
+function resetMatchUI(){matchFired=false;matchActive=false;clearTimeout(matchTimer);$('#fireButton').disabled=true;$('#findMatch').hidden=false;$('#cancelMatch').hidden=true;$('#rematch').hidden=true;$('#enemyName').textContent='SEARCHING...';$('#enemyAvatar').textContent='?';$('#arenaScreen').classList.remove('go','early');setArena('READY FOR DEPLOYMENT','—','マッチングを開始してください')}
+async function findOpponent(){if(matchActive)return;$('#findMatch').disabled=true;$('#cancelMatch').hidden=false;setArena('CONNECTING','…','Firebaseサーバーに接続しています');try{await connectFirebase();queueRef=ref(db,'quickdraw/v1/queue');const myQueue=push(queueRef);const myEntry={uid,name:operator.name,createdAt:Date.now(),status:'waiting'};await set(myQueue,myEntry);window.qdMyQueue=myQueue;setArena('SEARCHING FOR OPPONENT','…','対戦相手を検索中。画面を閉じずにお待ちください');queueListener=onValue(queueRef,async snap=>{if(roomId||!matchActive&&$('#cancelMatch').hidden)return;const entries=[];snap.forEach(c=>{const v=c.val();if(v&&v.uid!==uid&&v.status==='waiting')entries.push({key:c.key,...v})});entries.sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));if(!entries.length)return;const opponent=entries[0];const ids=[uid,opponent.uid].sort();const candidate=ids.join('_');const candidateRef=ref(db,`quickdraw/v1/rooms/${candidate}`);const result=await runTransaction(candidateRef,current=>{if(current===null)return {createdAt:Date.now(),hostUid:ids[0],status:'waiting',players:{}};return current});if(!result.committed)return;roomId=candidate;host=uid===ids[0];roomRef=candidateRef;await set(ref(db,`quickdraw/v1/rooms/${roomId}/players/${uid}`),{name:operator.name,joinedAt:serverTimestamp()});await set(ref(db,`quickdraw/v1/queue/${myQueue.key}/status`),'matched');await set(ref(db,`quickdraw/v1/queue/${opponent.key}/status`),'matched');stopQueueWatch();listenRoom(opponent.name);});matchActive=true;$('#findMatch').hidden=true;$('#findMatch').disabled=false;}catch(err){console.error(err);$('#findMatch').disabled=false;$('#cancelMatch').hidden=true;setArena('CONNECTION ERROR','×',err.message);toast(err.message)}}
+function listenRoom(fallbackName){if(roomListener)off(roomRef,'value',roomListener);roomListener=onValue(roomRef,snap=>{const room=snap.val();if(!room)return;const players=Object.entries(room.players||{});const enemy=players.find(([id])=>id!==uid);if(enemy){$('#enemyName').textContent=(enemy[1].name||fallbackName||'OPPONENT').toUpperCase();$('#enemyAvatar').textContent=initials(enemy[1].name)}if(players.length>=2&&host&&room.status==='waiting')startOnlineRound();if(room.status==='countdown'){ $('#fireButton').disabled=false; setArena('GET READY',room.countText||'3','合図が出るまで撃つな');}if(room.status==='armed'){ $('#fireButton').disabled=false; setArena('WAIT FOR THE SIGNAL','…','反応するな。合図を待て');}if(room.status==='signal'){matchCueAt=room.cueAt;$('#arenaScreen').classList.add('go');$('#fireButton').disabled=false;setArena('DRAW!','撃て！！','今すぐ FIRE を押せ');}if(host && room.status==='signal' && Object.keys(room.shots||{}).length>=2) set(ref(db,`quickdraw/v1/rooms/${roomId}/status`),'finished');if(room.status==='finished')finishOnline(room);if(room.status==='cancelled'){setArena('MATCH CANCELLED','—','対戦がキャンセルされました');resetMatchUI()}})}
+async function startOnlineRound(){if(!host||!roomRef)return;await set(ref(db,`quickdraw/v1/rooms/${roomId}/status`),'countdown');for(let n=3;n>=1;n--){await set(ref(db,`quickdraw/v1/rooms/${roomId}/countText`),String(n));await new Promise(r=>setTimeout(r,850));if(!roomId)return}const wait=1800+Math.random()*3200;await set(ref(db,`quickdraw/v1/rooms/${roomId}/status`),'armed');setArena('WAIT FOR THE SIGNAL','…','反応するな。合図を待て');matchTimer=setTimeout(async()=>{if(!roomRef)return;const cueAt=Date.now();await set(ref(db,`quickdraw/v1/rooms/${roomId}/cueAt`),cueAt);await set(ref(db,`quickdraw/v1/rooms/${roomId}/status`),'signal');setTimeout(async()=>{const s=await get(ref(db,`quickdraw/v1/rooms/${roomId}/shots`));const shots=s.val()||{};if(Object.keys(shots).length>=1){await set(ref(db,`quickdraw/v1/rooms/${roomId}/status`),'finished');await set(ref(db,`quickdraw/v1/rooms/${roomId}/finishedAt`),Date.now())}else{await set(ref(db,`quickdraw/v1/rooms/${roomId}/status`),'finished');await set(ref(db,`quickdraw/v1/rooms/${roomId}/timeout`),true)}},9000)},wait)}
+$('#fireButton').onclick=async()=>{if(!roomId||matchFired)return;matchFired=true;$('#fireButton').disabled=true;const roomSnap=await get(roomRef);const room=roomSnap.val();if(!room||room.status!=='signal'){await set(ref(db,`quickdraw/v1/rooms/${roomId}/shots/${uid}`),{falseStart:true,at:Date.now()});await set(ref(db,`quickdraw/v1/rooms/${roomId}/status`),'finished');await set(ref(db,`quickdraw/v1/rooms/${roomId}/falseStartUid`),uid);return}const reaction=Math.max(0,Math.round(performance.timeOrigin+performance.now()-room.cueAt));await set(ref(db,`quickdraw/v1/rooms/${roomId}/shots/${uid}`),{reaction,at:Date.now(),falseStart:false});setArena('SHOT REGISTERED',`${reaction} MS`,'相手の結果を待っています')};
+async function finishOnline(room){const shots=room.shots||{},entries=Object.entries(shots);const falseEntry=entries.find(([,s])=>s.falseStart);let winner=null;if(falseEntry)winner=entries.find(([id])=>id!==falseEntry[0])?.[0]||null;else{const valid=entries.filter(([,s])=>!s.falseStart&&Number.isFinite(s.reaction)).sort((a,b)=>a[1].reaction-b[1].reaction);winner=valid[0]?.[0]||null}const mine=shots[uid];const won=winner===uid;const msg=mine?.falseStart?'フライング！反則負け':won?'勝利！最速の反応だ。':winner?'敗北。次の勝負に備えろ。':'時間切れ。ショットがありません。';if(processedRoomId!==roomId){processedRoomId=roomId;if(mine&&!mine.falseStart){operator.matches=(operator.matches||0)+1;if(won)operator.wins=(operator.wins||0)+1;if(operator.best==null||mine.reaction<operator.best)operator.best=mine.reaction;save()}}setArena(won?'VICTORY':mine?.falseStart?'FALSE START':'DEFEAT',mine?.reaction?`${mine.reaction} MS`:'—',msg);$('#arenaScreen').classList.toggle('early',!!mine?.falseStart);$('#fireButton').disabled=true;$('#findMatch').hidden=true;$('#cancelMatch').hidden=true;$('#rematch').hidden=false;$('#rematch').onclick=()=>{cleanupRoom();resetMatchUI();findOpponent()};}
+async function cancelMatch(){stopQueueWatch();try{if(window.qdMyQueue)await remove(window.qdMyQueue);if(roomRef)await set(ref(db,`quickdraw/v1/rooms/${roomId}/status`),'cancelled')}catch(e){}cleanupRoom();resetMatchUI();toast('SEARCH CANCELLED')}
+function cleanupRoom(){clearTimeout(matchTimer);if(roomRef&&roomListener)off(roomRef,'value',roomListener);roomListener=null;roomRef=null;roomId=null;matchFired=false;matchActive=false;host=false}
+$('#findMatch').onclick=findOpponent;$('#cancelMatch').onclick=cancelMatch;
 
-$('#closeAuth').addEventListener('click', closeAuth);
-authModal.addEventListener('click', (event) => { if (event.target === authModal) closeAuth(); });
-$('#profileShortcut').addEventListener('click', openAuth);
-$('#heroMatch').addEventListener('click', () => showToast('QUICK MATCHはPHASE 2で実装予定です。'));
-
-function navigate(page) {
-  const labels = { home: 'OVERVIEW', match: 'QUICK MATCH', training: 'TRAINING', weapons: 'ARMORY', store: 'STORE', ranking: 'LEADERBOARD', settings: 'SETTINGS', profile: 'OPERATOR PROFILE' };
-  document.querySelectorAll('.nav-item').forEach((item) => item.classList.toggle('active', item.dataset.page === page));
-  $('#pageName').textContent = labels[page] || 'OVERVIEW';
-  if (page !== 'home') showToast(`${labels[page] || page} — PHASE 1では準備中です。`);
-  $('#sidebar').classList.remove('open');
-}
-document.querySelectorAll('[data-page]').forEach((item) => item.addEventListener('click', () => navigate(item.dataset.page)));
-$('#mobileMenu').addEventListener('click', () => $('#sidebar').classList.toggle('open'));
-
-const now = new Date();
-$('#currentDate').textContent = new Intl.DateTimeFormat('en-US', { day: '2-digit', month: 'short', year: 'numeric' }).format(now).toUpperCase();
-updateOperatorUI();
-// First visit: offer local demo operator registration.
-if (!getOperator()) setTimeout(openAuth, 450);
+function startTraining(){if(trainingActive)return;trainingActive=true;trainingFired=false;trainingCueAt=0;$('#trainingFire').disabled=false;$('#startTraining').hidden=true;$('#stopTraining').hidden=false;$('#trainingScreen').classList.remove('go','early');setArena('GET READY','3','カウントダウン開始','training');let count=3;const tick=()=>{if(!trainingActive)return;if(count>1){count--;setArena('GET READY',String(count),'合図が出るまで待機','training');trainingTimer=setTimeout(tick,850)}else{setArena('WAIT FOR THE SIGNAL','…','まだ撃ってはいけない','training');trainingTimer=setTimeout(()=>{if(!trainingActive)return;trainingCueAt=performance.now();$('#trainingScreen').classList.add('go');$('#trainingFire').disabled=false;setArena('DRAW!','撃て！！','FIRE を押せ！','training')},1700+Math.random()*3000)}};tick()}
+function stopTraining(){trainingActive=false;clearTimeout(trainingTimer);$('#trainingFire').disabled=true;$('#startTraining').hidden=false;$('#stopTraining').hidden=true;$('#trainingScreen').classList.remove('go','early');setArena('TRAINING STANDBY','—','START TRAININGを押して開始','training')}
+$('#startTraining').onclick=startTraining;$('#stopTraining').onclick=stopTraining;$('#trainingFire').onclick=()=>{if(!trainingActive||trainingFired)return;trainingFired=true;$('#trainingFire').disabled=true;const now=performance.now();if(!trainingCueAt){$('#trainingScreen').classList.add('early');setArena('FALSE START','×','フライング！報酬はありません','training');$('#trainingResult').textContent='フライングです。落ち着いてもう一度。';setTimeout(stopTraining,1800);return}const ms=Math.round(now-trainingCueAt);const reward=10;operator.xp=(operator.xp||0)+reward;if(operator.best==null||ms<operator.best){operator.best=ms;operator.xp+=20;$('#trainingResult').textContent=`${ms} ms — SUCCESS! +${reward+20} XP（自己ベスト更新ボーナス込み）`}else $('#trainingResult').textContent=`${ms} ms — SUCCESS! +${reward} XP`;save();setArena('TARGET HIT',`${ms} MS`,'訓練成功。報酬を獲得しました','training');setTimeout(stopTraining,2300)};
+window.addEventListener('beforeunload',()=>{stopQueueWatch();if(roomRef&&roomListener)off(roomRef,'value',roomListener)});
