@@ -1,9 +1,9 @@
 // Firebase Console > Project settings > Your apps から設定値をコピーしてください。
 // このファイルを firebase-config.js にコピーし、値を入力します。
 export const firebaseConfig = {
-  apiKey: "YOUR_API_KEY",
-  authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
-  databaseURL: "https://YOUR_PROJECT_ID-default-rtdb.firebaseio.com",
-  projectId: "YOUR_PROJECT_ID",
-  appId: "YOUR_APP_ID"
+  apiKey: "AIzaSyCgkjWEXhXbOyExQ6OC9x60sWYbtrgUBCY",
+  authDomain: "quick-draw-f637c.firebaseapp.com",
+  databaseURL: "https://quick-draw-f637c-default-rtdb.asia-southeast1.firebasedatabase.app/",
+  projectId: "quick-draw-f637c",
+  appId: "1:142456685656:web:272fb07b55718eeec2b62d"
 };
