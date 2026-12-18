@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#101411" />
+  <meta name="description" content="QUICK DRAW - Online reflex shooting game" />
+  <title>QUICK DRAW — Tactical Reflex Arena</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800;900&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#home" aria-label="QUICK DRAW home">
+        <span class="brand-mark">QD<span>+</span></span>
+        <span class="brand-copy"><b>QUICK DRAW</b><small>TACTICAL REFLEX ARENA</small></span>
+      </a>
+      <div class="side-label">MAIN MENU</div>
+      <nav class="nav-list" aria-label="メインメニュー">
+        <button class="nav-item active" data-page="home"><span class="nav-icon">⌂</span> OVERVIEW</button>
+        <button class="nav-item" data-page="match"><span class="nav-icon">⚔</span> QUICK MATCH <i class="soon">SOON</i></button>
+        <button class="nav-item" data-page="training"><span class="nav-icon">◎</span> TRAINING <i class="soon">SOON</i></button>
+        <button class="nav-item" data-page="weapons"><span class="nav-icon">▰</span> ARMORY <i class="soon">SOON</i></button>
+        <button class="nav-item" data-page="store"><span class="nav-icon">◇</span> STORE <i class="soon">SOON</i></button>
+        <button class="nav-item" data-page="ranking"><span class="nav-icon">▤</span> LEADERBOARD <i class="soon">SOON</i></button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="system-status"><span class="status-dot"></span><span>SYSTEM ONLINE</span><small>BUILD 0.1.0</small></div>
+        <button class="nav-item" data-page="settings"><span class="nav-icon">⚙</span> SETTINGS</button>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <button class="mobile-menu" id="mobileMenu" aria-label="メニューを開く">☰</button>
+        <div class="breadcrumb"><span>QUICK DRAW</span><b>/</b><strong id="pageName">OVERVIEW</strong></div>
+        <div class="top-actions">
+          <div class="server-pill"><span class="status-dot"></span> ALL SYSTEMS NORMAL</div>
+          <button class="icon-button" title="通知" aria-label="通知">♧<i></i></button>
+          <button class="profile-mini" id="profileShortcut"><span class="avatar-small">OP</span><span><b id="topPlayerName">OPERATOR</b><small>RECRUIT</small></span><span class="chevron">⌄</span></button>
+        </div>
+      </header>
+
+      <div class="content" id="content">
+        <section class="welcome-row">
+          <div><div class="eyebrow"><span class="eyebrow-line"></span> TACTICAL REFLEX ARENA</div><h1>READY TO <em>DRAW?</em></h1><p class="muted">反射神経を研ぎ澄ませ。最速の一撃で勝利をつかめ。</p></div>
+          <div class="date-block"><small>YOUR LOCAL SESSION</small><b id="currentDate">-- --- ----</b><span>SEASON 01 / PRE-SEASON</span></div>
+        </section>
+
+        <section class="hero-card">
+          <div class="hero-grid"></div><div class="hero-content">
+            <div class="hero-tag"><span class="live-dot"></span> OPERATION // FIRST CONTACT</div>
+            <h2>ONE SHOT.<br><span>ONE CHANCE.</span></h2>
+            <p>相手より速く反応しろ。勝負を決めるのは、ほんの一瞬。</p>
+            <button class="primary-button" id="heroMatch"><span>▶</span> ENTER THE ARENA <b>↗</b></button>
+          </div>
+          <div class="hero-art" aria-hidden="true"><div class="crosshair c1">+</div><div class="crosshair c2">+</div><div class="target-ring ring1"></div><div class="target-ring ring2"></div><div class="target-ring ring3"></div><div class="target-center"></div><div class="hero-code">QD / 001<br>REACTION IS EVERYTHING</div><div class="hero-number">01</div></div>
+          <div class="hero-footer"><span><b>01</b> / DUEL PROTOCOL</span><span>REACTION TIME IS YOUR WEAPON</span><span>EST. 2026</span></div>
+        </section>
+
+        <section class="section-heading"><div><div class="eyebrow">OPERATOR STATUS</div><h3>YOUR <em>PROFILE</em></h3></div><button class="text-button" data-page="profile">VIEW PROFILE <span>→</span></button></section>
+        <section class="stats-grid">
+          <article class="stat-card"><div class="stat-top"><span>OPERATOR LEVEL</span><span class="stat-symbol">⌁</span></div><div class="stat-value">01 <small>LV.</small></div><div class="progress-track"><span style="width:8%"></span></div><div class="stat-foot"><span>PRE-SEASON RECRUIT</span><b>0 / 500 XP</b></div></article>
+          <article class="stat-card"><div class="stat-top"><span>TOTAL MATCHES</span><span class="stat-symbol">⚔</span></div><div class="stat-value">00</div><div class="stat-foot"><span>CAREER RECORD</span><b>0 MATCHES</b></div></article>
+          <article class="stat-card"><div class="stat-top"><span>WIN RATE</span><span class="stat-symbol">◈</span></div><div class="stat-value">—<small>%</small></div><div class="stat-foot"><span>W / L / D</span><b>0 / 0 / 0</b></div></article>
+          <article class="stat-card"><div class="stat-top"><span>BEST REACTION</span><span class="stat-symbol">ϟ</span></div><div class="stat-value">—<small>MS</small></div><div class="stat-foot"><span>PERSONAL RECORD</span><b>NO DATA</b></div></article>
+        </section>
+
+        <section class="lower-grid">
+          <article class="panel mode-panel"><div class="panel-heading"><div><div class="eyebrow">SELECT YOUR PROTOCOL</div><h3>GAME <em>MODES</em></h3></div><span class="panel-index">01—02</span></div>
+            <div class="mode-row"><div class="mode-icon">⚔</div><div class="mode-copy"><b>1V1 QUICK MATCH</b><p>世界中のオペレーターと反応速度で勝負。</p><span class="mode-meta">ONLINE / 2 PLAYERS</span></div><span class="lock-label">IN DEVELOPMENT</span></div>
+            <div class="mode-row"><div class="mode-icon">◎</div><div class="mode-copy"><b>NPC TRAINING</b><p>トレーニングで反射神経を鍛え、XPを獲得。</p><span class="mode-meta">SOLO / TRAINING</span></div><span class="lock-label">IN DEVELOPMENT</span></div>
+          </article>
+          <article class="panel briefing-panel"><div class="panel-heading"><div><div class="eyebrow">MISSION BRIEFING</div><h3>FIELD <em>INTEL</em></h3></div><span class="briefing-icon">▤</span></div><div class="briefing-item"><span class="briefing-date">2026.12.18</span><b>QUICK DRAW PROJECT INITIALIZED</b><p>ゲーム基盤の構築を開始。オペレーター登録・プロフィール機能を準備中。</p></div><div class="briefing-bottom"><span class="status-dot"></span> NO ACTIVE OPERATIONS</div></article>
+        </section>
+        <footer class="footer"><span>© 2026 QUICK DRAW PROJECT</span><span>BUILT FOR THE FASTEST</span><span>VERSION 0.1.0</span></footer>
+      </div>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="authModal" hidden>
+    <section class="auth-modal" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+      <button class="modal-close" id="closeAuth" aria-label="閉じる">×</button>
+      <div class="modal-brand">QD<span>+</span></div><div class="eyebrow">OPERATOR IDENTIFICATION</div><h2 id="authTitle">JOIN THE <em>ARENA.</em></h2><p class="muted">オペレーター名を登録して、戦場への準備を整えよう。</p>
+      <form id="profileForm"><label for="operatorName">OPERATOR NAME</label><input id="operatorName" name="operatorName" maxlength="16" minlength="2" placeholder="例：QUICKDRAW01" autocomplete="nickname" required /><button class="primary-button full-button" type="submit">REGISTER OPERATOR <b>→</b></button></form>
+      <small class="auth-note">現在はローカルデモ登録です。Firebase連携は次の実装ステップで有効化します。</small>
+    </section>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="script.js"></script>
+</body>
+</html>
