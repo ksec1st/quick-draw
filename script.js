@@ -20,7 +20,22 @@ $('#changeName').onclick=openName;$('#closeName').onclick=()=>$('#nameModal').hi
 $('#today').textContent=new Intl.DateTimeFormat('en-US',{day:'2-digit',month:'short',year:'numeric'}).format(new Date()).toUpperCase();renderProfile();if(operator.name==='OPERATOR')openName();
 
 async function connectFirebase(){if(!cfgReady())throw new Error('Firebase設定が未入力です。READMEの設定手順を確認してください。');if(!app){app=initializeApp(window.QD_FIREBASE_CONFIG);auth=getAuth(app);db=getDatabase(app)}if(!auth.currentUser){const cred=await signInAnonymously(auth);uid=cred.user.uid}else uid=auth.currentUser.uid;return uid}
-function setArena(status,signal,hint,mode='match'){let prefix=mode==='training'?'#training':'#arena';$(`${prefix}Status`).textContent=status;$(`${prefix}Signal`).textContent=signal;$(`${prefix}Hint`).textContent=hint}
+function setArena(status,signal,hint,mode='match'){
+  // HTML側のIDに合わせて表示先を明示する
+  const ids = mode === 'training'
+    ? { status: '#trainingStatus', signal: '#trainingSignal', hint: '#trainingHint' }
+    : { status: '#arenaStatus', signal: '#signal', hint: '#arenaHint' };
+  const statusEl = $(ids.status);
+  const signalEl = $(ids.signal);
+  const hintEl = $(ids.hint);
+  if (!statusEl || !signalEl || !hintEl) {
+    console.error('QUICK DRAW: Arena UI element is missing.', ids);
+    return;
+  }
+  statusEl.textContent = status;
+  signalEl.textContent = signal;
+  hintEl.textContent = hint;
+}
 function stopQueueWatch(){if(queueRef&&queueListener)off(queueRef,'value',queueListener);queueListener=null}
 function resetMatchUI(){matchFired=false;matchActive=false;clearTimeout(matchTimer);$('#fireButton').disabled=true;$('#findMatch').hidden=false;$('#cancelMatch').hidden=true;$('#rematch').hidden=true;$('#enemyName').textContent='SEARCHING...';$('#enemyAvatar').textContent='?';$('#arenaScreen').classList.remove('go','early');setArena('READY FOR DEPLOYMENT','—','マッチングを開始してください')}
 async function findOpponent(){if(matchActive)return;$('#findMatch').disabled=true;$('#cancelMatch').hidden=false;setArena('CONNECTING','…','Firebaseサーバーに接続しています');try{await connectFirebase();queueRef=ref(db,'quickdraw/v1/queue');const myQueue=push(queueRef);const myEntry={uid,name:operator.name,createdAt:Date.now(),status:'waiting'};await set(myQueue,myEntry);window.qdMyQueue=myQueue;setArena('SEARCHING FOR OPPONENT','…','対戦相手を検索中。画面を閉じずにお待ちください');queueListener=onValue(queueRef,async snap=>{if(roomId||!matchActive&&$('#cancelMatch').hidden)return;const entries=[];snap.forEach(c=>{const v=c.val();if(v&&v.uid!==uid&&v.status==='waiting')entries.push({key:c.key,...v})});entries.sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));if(!entries.length)return;const opponent=entries[0];const ids=[uid,opponent.uid].sort();const candidate=ids.join('_');const candidateRef=ref(db,`quickdraw/v1/rooms/${candidate}`);const result=await runTransaction(candidateRef,current=>{if(current===null)return {createdAt:Date.now(),hostUid:ids[0],status:'waiting',players:{}};return current});if(!result.committed)return;roomId=candidate;host=uid===ids[0];roomRef=candidateRef;await set(ref(db,`quickdraw/v1/rooms/${roomId}/players/${uid}`),{name:operator.name,joinedAt:serverTimestamp()});await set(ref(db,`quickdraw/v1/queue/${myQueue.key}/status`),'matched');await set(ref(db,`quickdraw/v1/queue/${opponent.key}/status`),'matched');stopQueueWatch();listenRoom(opponent.name);});matchActive=true;$('#findMatch').hidden=true;$('#findMatch').disabled=false;}catch(err){console.error(err);$('#findMatch').disabled=false;$('#cancelMatch').hidden=true;setArena('CONNECTION ERROR','×',err.message);toast(err.message)}}
